@@ -14,6 +14,7 @@ import { createApiRouter } from './routes/index.js'
 import { createFoundItemsService } from './services/foundItems.js'
 import { createHistoryService } from './services/history.js'
 import { createKakaoLocal } from './services/kakaoLocal.js'
+import { createGeminiExtractor } from './services/llm.js'
 import { createLookupCodesService } from './services/lookupCodes.js'
 import { createLostItemsService } from './services/lostItems.js'
 import { createMatchResultsService } from './services/matchResults.js'
@@ -27,7 +28,7 @@ const defaultDeps = () => {
   const lookupCodesRepo = createLookupCodesRepo(pool)
   const hiddenItems = createHiddenItemsRepo(pool)
   const lookupCodes = createLookupCodesService({ repo: lookupCodesRepo, lostItemsRepo })
-  const lostItems = createLostItemsService({ repo: lostItemsRepo })
+  const lostItems = createLostItemsService({ repo: lostItemsRepo, extractor: createGeminiExtractor() })
   const matchResults = createMatchResultsService({
     lostItems,
     candidates: createMatchCandidatesRepo(pool),
