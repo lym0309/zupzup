@@ -8,6 +8,11 @@ export function todayKst(now = new Date()) {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(now)
 }
 
+/** DB DATETIME과 같은 KST 문자열 'YYYY-MM-DD HH:MM:SS' */
+export function nowKst(now = new Date()) {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul', dateStyle: 'short', timeStyle: 'medium' }).format(now)
+}
+
 const toUtc = (ymd) => Date.UTC(+ymd.slice(0, 4), +ymd.slice(5, 7) - 1, +ymd.slice(8, 10))
 
 export function addDays(ymd, days) {

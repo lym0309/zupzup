@@ -2,7 +2,7 @@ import { hiddenKey } from '../db/hiddenItemsRepo.js'
 import { colorFamily } from '../rules/colors.js'
 import { colorFromUniq } from '../rules/foundItemDetail.js'
 import { majorCategory } from '../rules/foundItemCodes.js'
-import { addDays, isNewItem, todayKst } from '../rules/foundItemList.js'
+import { addDays, isNewItem, nowKst, todayKst } from '../rules/foundItemList.js'
 import { MIN_SCORE, nameKeywords, scoreItem } from '../rules/score.js'
 import { isSearchable } from '../rules/searchCondition.js'
 
@@ -42,6 +42,7 @@ const toResult = (item, { score, tags }, today) => ({
   prdtClNm: item.prdtClNm,
   clrNm: item.clrNm,
   fdYmd: item.fdYmd,
+  regYmd: item.regYmd,
   depPlace: item.depPlace,
   fdFilePathImg: item.fdFilePathImg,
   score,
@@ -63,7 +64,7 @@ const toResult = (item, { score, tags }, today) => ({
 export function createMatchResultsService({ lostItems, candidates, hiddenItems, policeApi = null, now = () => new Date() }) {
   const cache = new Map()
 
-  async function compute(condition) {
+  async function compute(condition, { refine }) {
     const today = todayKst(now())
     const category = condition.prdtClNm ? majorCategory(condition.prdtClNm) : null
     const rows = await candidates.find({
@@ -80,7 +81,7 @@ export function createMatchResultsService({ lostItems, candidates, hiddenItems, 
     kept = kept.sort(byScore).slice(0, MAX_RESULTS)
 
     // 상위 몇 건은 상세(습득장소·안내문 색)로 지역·색 점수 다시 계산. 상세 실패는 목록 점수 그대로
-    if (policeApi) {
+    if (refine && policeApi) {
       await Promise.all(
         kept
           .slice(0, REFINE_TOP)
@@ -105,7 +106,8 @@ export function createMatchResultsService({ lostItems, candidates, hiddenItems, 
       kept = kept.filter((e) => e.score >= MIN_SCORE).sort(byScore)
     }
 
-    return kept.map((e) => toResult(e.item, e, today))
+    // firstSeenAt(처음 수집한 시각)은 신규 후보 판정용. 매칭 결과 응답에는 넣지 않는다
+    return kept.map((e) => ({ result: toResult(e.item, e, today), firstSeenAt: e.item.firstSeenAt ?? null }))
   }
 
   // 분실물이 없으면 404 (lostItems.get이 던짐)
@@ -115,21 +117,49 @@ export function createMatchResultsService({ lostItems, candidates, hiddenItems, 
     return condition
   }
 
-  /** @returns {Promise<{ condition: object, items: object[] }>} */
-  async function results(lostItemId) {
+  // 조건을 수정하면 다시 계산. 상세 보정을 안 한 계산은 따로 캐시
+  const cacheKey = (lostItemId, condition, refine) => `${lostItemId}|${refine ? 'full' : 'list'}|${JSON.stringify(condition)}`
+  const cached = (key) => {
+    const hit = cache.get(key)
+    return hit && hit.expiresAt > Date.now() ? hit : null
+  }
+
+  /**
+   * 점수순 전체 결과 (숨긴 것 포함). 신규 후보(services/newCandidates.js)도 같은 계산을 쓴다
+   * refine: false면 경찰청 상세 API를 부르지 않는다 (검색 기록의 개수용). 보정한 결과가 캐시에 있으면 그걸 쓰고,
+   * 없으면 목록 점수만으로 계산해서 40점 근처에서는 결과 화면과 조금 다를 수 있다
+   * @returns {Promise<{ condition: object, entries: { result: object, firstSeenAt: string|null }[] }>}
+   */
+  async function scored(lostItemId, { refine = true } = {}) {
     const condition = await searchableCondition(lostItemId)
-    const key = `${lostItemId}|${JSON.stringify(condition)}` // 조건을 수정하면 다시 계산
-    let hit = cache.get(key)
-    if (!hit || hit.expiresAt <= Date.now()) {
-      const promise = compute(condition)
-      hit = { expiresAt: Date.now() + CACHE_TTL_MS, promise }
+    const key = cacheKey(lostItemId, condition, refine)
+    let hit = cached(cacheKey(lostItemId, condition, true)) ?? cached(key)
+    if (!hit) {
+      const computedAt = nowKst(now()) // 후보를 읽기 전 시각 (이후 수집된 것은 이 결과에 없다)
+      const promise = compute(condition, { refine })
+      hit = { expiresAt: Date.now() + CACHE_TTL_MS, computedAt, promise }
       cache.set(key, hit)
       promise.catch(() => cache.delete(key))
       if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value)
     }
+    return { condition, entries: await hit.promise }
+  }
+
+  /**
+   * 마지막으로 보여 준 결과(1a)를 계산한 시각 (KST 문자열). 다시 계산하지는 않는다
+   * 방금 만료됐어도 화면에 보여 준 건 그 결과이므로 만료는 보지 않는다
+   * @returns {Promise<string|null>} 계산한 적이 없으면 (서버 재시작 등) null
+   */
+  async function computedAt(lostItemId) {
+    const condition = await lostItems.get(lostItemId)
+    return cache.get(cacheKey(lostItemId, condition, true))?.computedAt ?? null
+  }
+
+  /** @returns {Promise<{ condition: object, items: object[] }>} */
+  async function results(lostItemId) {
     // 숨긴 목록은 바로 반영되도록 캐시 밖에서 뺀다
-    const [items, hidden] = await Promise.all([hit.promise, hiddenItems.listKeys(lostItemId)])
-    return { condition, items: items.filter((it) => !hidden.has(hiddenKey(it.atcId, it.fdSn))) }
+    const [{ condition, entries }, hidden] = await Promise.all([scored(lostItemId), hiddenItems.listKeys(lostItemId)])
+    return { condition, items: entries.map((e) => e.result).filter((it) => !hidden.has(hiddenKey(it.atcId, it.fdSn))) }
   }
 
   /** "내 물건이 아니에요" / 숨기기 취소 */
@@ -142,5 +172,5 @@ export function createMatchResultsService({ lostItems, candidates, hiddenItems, 
     await hiddenItems.unhide(lostItemId, atcId, fdSn)
   }
 
-  return { results, hide, unhide }
+  return { results, scored, computedAt, hide, unhide }
 }
