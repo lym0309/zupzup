@@ -125,6 +125,47 @@ describe('matchResults.scored', () => {
   })
 })
 
+describe('matchResults.scored: 상세 보정 없이 (refine: false)', () => {
+  it('경찰청 상세 API를 부르지 않고, 결과 화면 계산과 캐시를 섞지 않는다', async () => {
+    const deps = fakeDeps({ rows: [item('F1')] })
+    const svc = service(deps)
+    await svc.scored(ID, { refine: false })
+    await svc.scored(ID, { refine: false })
+    expect(deps.calls.detail).toEqual([])
+    expect(deps.calls.find).toHaveLength(1) // 보정 없는 계산도 캐시
+
+    await svc.results(ID)
+    expect(deps.calls.detail).toEqual(['F1'])
+  })
+
+  it('보정한 결과가 캐시에 있으면 그걸 쓴다 (결과 화면과 같은 숫자)', async () => {
+    const deps = fakeDeps({ rows: [item('F1')] })
+    const svc = service(deps)
+    await svc.results(ID)
+    await svc.scored(ID, { refine: false })
+    expect(deps.calls.find).toHaveLength(1)
+  })
+})
+
+describe('matchResults.computedAt', () => {
+  it('결과를 계산하기 시작한 시각 (KST). 캐시를 쓰면 처음 계산한 시각 그대로', async () => {
+    let at = '2026-11-12T01:00:00Z'
+    const svc = createMatchResultsService({ ...fakeDeps({ rows: [item('F1')] }), now: () => new Date(at) })
+    expect(await svc.computedAt(ID)).toBeNull()
+    await svc.results(ID)
+    at = '2026-11-12T01:08:00Z'
+    await svc.results(ID)
+    expect(await svc.computedAt(ID)).toBe('2026-11-12 10:00:00')
+  })
+
+  it('보정 없는 계산(검색 기록)은 본 결과로 치지 않는다. 없는 분실물 404', async () => {
+    const svc = service(fakeDeps({ rows: [item('F1')] }))
+    await svc.scored(ID, { refine: false })
+    expect(await svc.computedAt(ID)).toBeNull()
+    await expect(svc.computedAt('AAAAAAAAAAAAAAAA')).rejects.toMatchObject({ status: 404 })
+  })
+})
+
 describe('matchResults.results', () => {
   it('점수순으로 돌려주고 40점 미만은 뺀다', async () => {
     const deps = fakeDeps({

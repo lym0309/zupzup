@@ -2,6 +2,8 @@
 import { isDeviceId } from '../rules/deviceId.js'
 import { toResponse } from './lostItems.js'
 
+const COUNT_CONCURRENCY = 3 // 결과 수를 동시에 계산하는 기록 수 (DB 커넥션·메모리 보호)
+
 const httpError = (status, message) => Object.assign(new Error(message), { status })
 
 function requireDeviceId(deviceId) {
@@ -32,6 +34,20 @@ export function createHistoryService({ repo, lookupCodes, counts = null, log = c
     }
   }
 
+  // 앞에서부터 COUNT_CONCURRENCY개씩만 동시에 계산
+  async function countAll(ids) {
+    const out = new Array(ids.length)
+    let next = 0
+    const worker = async () => {
+      while (next < ids.length) {
+        const i = next++
+        out[i] = await countsOf(ids[i])
+      }
+    }
+    await Promise.all(Array.from({ length: COUNT_CONCURRENCY }, worker))
+    return out
+  }
+
   /**
    * 이 기기의 기록, 최근 검색 순
    * - resultCount: 매칭 결과 수 (숨긴 것 제외). 물품·날짜가 없으면 null (화면에서 숨김)
@@ -40,7 +56,7 @@ export function createHistoryService({ repo, lookupCodes, counts = null, log = c
   async function list(deviceId) {
     requireDeviceId(deviceId)
     const rows = await repo.listByDevice(deviceId)
-    const allCounts = await Promise.all(rows.map((row) => countsOf(row.lostItem.id)))
+    const allCounts = await countAll(rows.map((row) => row.lostItem.id))
     return {
       items: rows.map((row, i) => ({
         condition: toResponse(row.lostItem),

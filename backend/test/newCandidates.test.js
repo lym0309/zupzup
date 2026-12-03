@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { createApp } from '../src/app.js'
 import { hiddenKey } from '../src/db/hiddenItemsRepo.js'
 import { createHistoryService } from '../src/services/history.js'
+import { createMatchResultsService } from '../src/services/matchResults.js'
 import { createNewCandidatesService, splitCandidates } from '../src/services/newCandidates.js'
 
 const ID = 'nyMw1pywIlWaR12w'
@@ -41,15 +42,19 @@ function fakeDeps({
         if (!cond.dateFrom) throw httpError(400)
         return { condition: cond, entries }
       }),
+      computedAt: async (id) => {
+        await exists(id)
+        return '2026-11-12 09:00:00'
+      },
     },
     lostItems: { get: async (id) => exists(id) },
     seenItems: {
       markSeen: async (id, a, s) => void seen.add(hiddenKey(a, s)),
       listKeys: async () => new Set(seen),
       viewState: async () => state.view,
-      markViewed: async () => {
+      markViewed: async (id, viewedAt) => {
         state.viewedCalls++
-        state.view.lastViewedAt = '2026-11-12 09:00:00'
+        state.view.lastViewedAt = viewedAt
       },
     },
     hiddenItems: { listKeys: async () => new Set(hidden) },
@@ -140,6 +145,35 @@ describe('newCandidates.get', () => {
     expect(body.lastViewedAt).toBe('2026-11-12T09:00:00+09:00')
   })
 
+  it('캐시된 결과를 본 뒤 markViewed → 캐시 이후 수집된 항목은 다음 조회에서 신규', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime('2026-11-12T01:00:00Z') // KST 10:00
+      const row = (atcId, firstSeenAt) => ({
+        atcId, fdSn: '1', fdPrdtNm: '에어팟', prdtClNm: '전자기기 > 무선이어폰', clrNm: '블랙(검정)',
+        fdYmd: '2026-11-08', regYmd: '2026-11-09', depPlace: '용강지구대', fdFilePathImg: 'x',
+        region: '서울', fdPlace: '택시', orgNm: '', firstSeenAt,
+      })
+      const rows = [row('F1', '2026-11-12 09:00:00')]
+      const deps = fakeDeps()
+      const matchResults = createMatchResultsService({ ...deps, candidates: { find: async () => [...rows] } })
+      const svc = service({ ...deps, matchResults })
+
+      await matchResults.results(ID) // 10:00 계산·캐시
+      rows.push(row('F2', '2026-11-12 10:05:00')) // 10:05 수집
+      vi.setSystemTime('2026-11-12T01:08:00Z')
+      expect(ids((await matchResults.results(ID)).items)).toEqual(['F1']) // 10:08 캐시라 F2가 없음
+      await svc.markViewed(ID)
+
+      vi.setSystemTime('2026-11-12T01:11:00Z') // 캐시 만료
+      const body = await svc.get(ID)
+      expect(ids(body.newItems)).toEqual(['F2'])
+      expect(ids(body.previousItems)).toEqual(['F1'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('좌표는 키가 없으면(kakaoLocal 없음) null', async () => {
     const deps = fakeDeps({ entries: [entry('F1', '2026-11-12 10:00:00')] })
     const body = await createNewCandidatesService({ ...deps, kakaoLocal: null }).get(ID)
@@ -159,10 +193,27 @@ describe('newCandidates.counts (검색 기록)', () => {
     })
     deps.hidden.add(hiddenKey('F3', '1'))
     expect(await service(deps).counts(ID)).toEqual({ resultCount: 2, newCount: 1 })
+    expect(deps.matchResults.scored).toHaveBeenCalledWith(ID, { refine: false }) // 경찰청 상세 API를 부르지 않게
   })
 
   it('조건이 부족하면 null', async () => {
     expect(await service(fakeDeps({ cond: { ...condition, dateFrom: null } })).counts(ID)).toBeNull()
+  })
+
+  it('기록이 많아도 한 번에 3개씩만 계산하고 순서는 그대로', async () => {
+    const rows = Array.from({ length: 8 }, (_, i) => ({ lostItem: { id: `${i}` }, lookupCode: null, searchedAt: 'x' }))
+    let running = 0
+    let max = 0
+    const counts = async (id) => {
+      max = Math.max(max, ++running)
+      await new Promise((r) => setTimeout(r, 8 - id))
+      running--
+      return { resultCount: Number(id), newCount: 0 }
+    }
+    const history = createHistoryService({ repo: { listByDevice: async () => rows }, lookupCodes: {}, counts })
+    const { items } = await history.list(DEVICE)
+    expect(items.map((it) => it.resultCount)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(max).toBe(3)
   })
 
   it('history.list에 채워진다. 계산이 실패하면 resultCount null · newCount 0', async () => {

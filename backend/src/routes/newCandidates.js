@@ -20,7 +20,7 @@ export function createNewCandidatesRouter({ newCandidates }) {
     res.status(204).end()
   })
 
-  // POST /api/lost-items/:id/viewed — 매칭 결과를 확인함 (마지막 확인 시각 = 지금) → 204
+  // POST /api/lost-items/:id/viewed — 매칭 결과를 확인함 (마지막 확인 시각 = 본 결과를 계산한 시각) → 204
   router.post('/:id/viewed', async (req, res) => {
     checkIds(req.params)
     await newCandidates.markViewed(req.params.id)

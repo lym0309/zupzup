@@ -4,6 +4,7 @@
 // - 조회는 서버 상태를 바꾸지 않는다 (새로고침·중복 요청에도 결과가 같음).
 //   마지막 확인 시각은 매칭 결과(1a)를 본 뒤 POST /viewed로, 본 후보는 상세로 들어갈 때 PUT /seen-items로 기록
 import { hiddenKey } from '../db/hiddenItemsRepo.js'
+import { nowKst } from '../rules/foundItemList.js'
 
 const LOCATION_MAX = 30 // 보관장소 좌표를 찾을 최대 건수 (신규 먼저, 다음 이전 결과)
 
@@ -29,7 +30,7 @@ export function splitCandidates(entries, { since, seen, hidden }) {
 }
 
 /**
- * @param {{ matchResults: { scored: Function },
+ * @param {{ matchResults: { scored: Function, computedAt: (id: string) => Promise<string|null> },
  *           lostItems: { get: (id: string) => Promise<object> },
  *           seenItems: { markSeen: Function, listKeys: Function, viewState: Function, markViewed: Function },
  *           hiddenItems: { listKeys: (id: string) => Promise<Set<string>> },
@@ -37,9 +38,9 @@ export function splitCandidates(entries, { since, seen, hidden }) {
  *           kakaoLocal?: { searchPlace: (query: string) => Promise<object|null> } | null }} deps
  */
 export function createNewCandidatesService({ matchResults, lostItems, seenItems, hiddenItems, lookupCodesRepo, kakaoLocal = null }) {
-  async function split(lostItemId) {
+  async function split(lostItemId, options) {
     // scored가 분실물 없음(404)·조건 부족(400)을 먼저 확인한다
-    const { condition, entries } = await matchResults.scored(lostItemId)
+    const { condition, entries } = await matchResults.scored(lostItemId, options)
     const [view, seen, hidden] = await Promise.all([
       seenItems.viewState(lostItemId),
       seenItems.listKeys(lostItemId),
@@ -77,10 +78,10 @@ export function createNewCandidatesService({ matchResults, lostItems, seenItems,
     }
   }
 
-  /** 검색 기록 카드의 "결과 n건 · 새 습득물 n건". 조건이 부족하면 null */
+  /** 검색 기록 카드의 "결과 n건 · 새 습득물 n건". 조건이 부족하면 null. 기록마다 부르므로 경찰청 상세 API는 쓰지 않는다 */
   async function counts(lostItemId) {
     try {
-      const { groups } = await split(lostItemId)
+      const { groups } = await split(lostItemId, { refine: false })
       return { resultCount: groups.newItems.length + groups.previousItems.length, newCount: groups.newItems.length }
     } catch (err) {
       if (err.status === 400) return null
@@ -94,10 +95,14 @@ export function createNewCandidatesService({ matchResults, lostItems, seenItems,
     await seenItems.markSeen(lostItemId, atcId, fdSn)
   }
 
-  /** POST /api/lost-items/:id/viewed */
+  /**
+   * POST /api/lost-items/:id/viewed
+   * 마지막 확인 시각 = 본 결과를 계산한 시각. "지금"으로 하면 캐시된 결과를 본 경우
+   * 계산 이후에 수집된 습득물을 못 봤는데도 신규에서 빠진다
+   */
   async function markViewed(lostItemId) {
-    await lostItems.get(lostItemId)
-    await seenItems.markViewed(lostItemId)
+    const computedAt = await matchResults.computedAt(lostItemId) // 없으면 404
+    await seenItems.markViewed(lostItemId, computedAt ?? nowKst())
   }
 
   return { get, counts, markSeen, markViewed }

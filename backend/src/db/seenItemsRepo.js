@@ -27,9 +27,13 @@ export function createSeenItemsRepo(pool) {
     return rows[0] ? { lastViewedAt: rows[0].last_viewed_at ?? null, createdAt: rows[0].created_at } : null
   }
 
-  /** 마지막 확인 시각 = 지금 */
-  async function markViewed(lostItemId) {
-    await pool.execute('UPDATE lost_items SET last_viewed_at = CURRENT_TIMESTAMP WHERE id = ?', [lostItemId])
+  /** 마지막 확인 시각 기록 (KST 문자열). 이미 더 나중 시각이면 그대로 둔다 */
+  async function markViewed(lostItemId, viewedAt) {
+    await pool.execute('UPDATE lost_items SET last_viewed_at = GREATEST(COALESCE(last_viewed_at, ?), ?) WHERE id = ?', [
+      viewedAt,
+      viewedAt,
+      lostItemId,
+    ])
   }
 
   return { markSeen, listKeys, viewState, markViewed }
