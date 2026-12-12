@@ -74,6 +74,15 @@
   color: var(--color-primary-dark);
 }
 
+/* 스크롤해도 지도·정보 패널이 따라온다. 화면보다 길면 패널 안에서 스크롤 */
+.results__side {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
 .results__disclaimer {
   margin-top: 8px;
 }
@@ -252,4 +261,28 @@
   display: flex;
   gap: 8px;
   margin-top: 6px;
+}
+
+/* 결과 불러오는 중 */
+.results-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 70vh;
+  padding: 40px;
+  text-align: center;
+}
+
+.results-loading__title {
+  margin-top: 6px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.results-loading__copy {
+  font-size: 15px;
+  color: var(--color-text-sub);
 }

@@ -113,6 +113,9 @@ describe('3b 날짜 선택지', () => {
     expect(presetRange('yesterday', TODAY)).toEqual({ dateFrom: '2026-11-16', dateTo: '2026-11-16' })
     expect(presetRange('3d', TODAY)).toEqual({ dateFrom: '2026-11-15', dateTo: TODAY })
     expect(presetRange('7d', TODAY)).toEqual({ dateFrom: '2026-11-11', dateTo: TODAY })
+    expect(presetRange('14d', TODAY)).toEqual({ dateFrom: '2026-11-04', dateTo: TODAY })
+    // 잘 모르겠어요 → 습득물을 모아 두는 최근 한 달
+    expect(presetRange('unknown', TODAY)).toEqual({ dateFrom: '2026-10-19', dateTo: TODAY })
     expect(presetRange('', TODAY)).toEqual({ dateFrom: null, dateTo: null })
   })
 
@@ -120,5 +123,6 @@ describe('3b 날짜 선택지', () => {
     expect(presetOf({ dateFrom: '2026-11-15', dateTo: TODAY }, TODAY)).toBe('3d')
     expect(presetOf({ dateFrom: null, dateTo: null }, TODAY)).toBe('')
     expect(presetOf({ dateFrom: '2026-11-01', dateTo: '2026-11-02' }, TODAY)).toBe('custom')
+    expect(presetOf({ dateFrom: '2026-10-19', dateTo: TODAY }, TODAY)).toBe('unknown')
   })
 })

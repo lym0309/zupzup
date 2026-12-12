@@ -3,7 +3,9 @@ import { Link, useParams, useSearchParams } from 'react-router'
 import { getMatchResults } from '../api/matchResults.js'
 import { markViewed } from '../api/newCandidates.js'
 import Placeholder from '../components/Placeholder.jsx'
+import Spinner from '../shared/Spinner.jsx'
 import MatchResultsView from './results/MatchResultsView.jsx'
+import './results/MatchResultsView.css'
 import NewCandidatesView from './results/NewCandidatesView.jsx'
 
 // /results/:lostItemId — 매칭 결과 (시안 1a / 1b, @kim-ch2)
@@ -39,9 +41,11 @@ function MatchResults({ lostItemId }) {
 
   if (result.key !== lostItemId) {
     return (
-      <Placeholder title="비슷한 습득물을 찾는 중…">
-        <p>경찰청 습득물을 조건과 비교하고 있어요. 처음에는 몇 초 걸릴 수 있어요.</p>
-      </Placeholder>
+      <section className="results-loading" role="status">
+        <Spinner size={44} />
+        <h1 className="results-loading__title">비슷한 습득물을 찾는 중…</h1>
+        <p className="results-loading__copy">경찰청 습득물을 조건과 비교하고 있어요. 처음에는 몇 초 걸릴 수 있어요.</p>
+      </section>
     )
   }
   if (result.error) {

@@ -364,3 +364,33 @@
   font-weight: 600;
   color: var(--color-text-strong-gray);
 }
+
+/* 날짜 직접 고르기 (3b) */
+.confirm-selects__dates {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 20px;
+}
+
+.confirm__hint--error {
+  color: var(--color-error);
+}
+
+.confirm__message--loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.confirm__submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.confirm-selects__dates .confirm-select {
+  padding-right: 14px;
+  background-image: none;
+}

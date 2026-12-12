@@ -249,26 +249,26 @@ function Actions({ item, lostItemId }) {
         target="_blank"
         rel="noopener noreferrer"
       >
-        <ActionText title="카카오맵 길찾기 ↗" sub="새 탭에서 경로 보기" />
+        <ActionText icon="🗺️" title="카카오맵 길찾기 ↗" sub="새 탭에서 경로 보기" />
       </a>
 
       {tel ? (
         <a className="detail-action" href={tel}>
-          <ActionText title="전화 문의" sub={item.tel} />
+          <ActionText icon="📞" title="전화 문의" sub={item.tel} />
         </a>
       ) : (
         <div className="detail-action is-disabled" aria-disabled="true">
-          <ActionText title="전화 문의" sub="전화번호 없음" />
+          <ActionText icon="📞" title="전화 문의" sub="전화번호 없음" />
         </div>
       )}
 
       {lostItemId && (
         <>
           <button type="button" className="detail-action" onClick={saveCode} disabled={codeState.status === 'saving'}>
-            <ActionText title="조회 코드 저장" sub={codeSub} />
+            <ActionText icon="🔖" title="조회 코드 저장" sub={codeSub} />
           </button>
           <button type="button" className="detail-action" onClick={notMine} disabled={hideState.status === 'saving'}>
-            <ActionText title="내 물건이 아니에요" sub={hideSub} />
+            <ActionText icon="🙅" title="내 물건이 아니에요" sub={hideSub} />
           </button>
         </>
       )}
@@ -276,10 +276,12 @@ function Actions({ item, lostItemId }) {
   )
 }
 
-function ActionText({ title, sub }) {
+function ActionText({ icon, title, sub }) {
   return (
     <>
-      <span className="detail-action__dot" aria-hidden="true" />
+      <span className="detail-action__dot" aria-hidden="true">
+        {icon}
+      </span>
       <span className="detail-action__text">
         <span className="detail-action__title">{title}</span>
         <span className="detail-action__sub" aria-live="polite">{sub}</span>

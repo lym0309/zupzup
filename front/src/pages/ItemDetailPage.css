@@ -299,10 +299,15 @@
 }
 
 .detail-action__dot {
-  width: 32px;
-  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   background: var(--color-primary-bg);
+  font-size: 18px;
+  line-height: 1;
 }
 
 .detail-action__text {

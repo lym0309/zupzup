@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getLostItem, updateLostItem } from '../api/lostItems.js'
 import { CATEGORIES, COLOR_FAMILIES, REGIONS, UNKNOWN } from '../shared/codes.js'
+import Spinner from '../shared/Spinner.jsx'
 import './ConfirmPage.css'
 import {
   CHIP_FIELDS,
@@ -41,7 +42,10 @@ export default function ConfirmPage() {
   if (result.id !== lostItemId) {
     return (
       <div className="confirm">
-        <p className="confirm__message" role="status">조건을 불러오는 중…</p>
+        <p className="confirm__message confirm__message--loading" role="status">
+          <Spinner size={20} />
+          조건을 불러오는 중…
+        </p>
       </div>
     )
   }
@@ -71,6 +75,8 @@ function ConfirmForm({ item }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
   const extracted = item.extracted
+  const rangeError = dateRangeError(condition, todayKst())
+  const ready = canSearch(condition) && !rangeError
 
   const update = (next) => {
     setCondition(next)
@@ -78,7 +84,7 @@ function ConfirmForm({ item }) {
   }
 
   async function submit() {
-    if (saving || !canSearch(condition)) return
+    if (saving || !ready) return
     setSaving(true)
     setError(null)
     try {
@@ -115,9 +121,12 @@ function ConfirmForm({ item }) {
           )}
           <div className="confirm__divider" />
           <div className="confirm__footer">
-            <p className="confirm__hint">{extracted ? dateNotice(condition) : "모르는 항목은 '잘 모르겠어요'로 두셔도 돼요"}</p>
-            <button type="button" className="btn btn-primary confirm__submit" onClick={submit} disabled={saving || !canSearch(condition)}>
-              {saving ? '저장하는 중…' : '이 조건으로 찾기'}
+            <p className={`confirm__hint${rangeError ? ' confirm__hint--error' : ''}`}>
+              {rangeError ?? (extracted ? dateNotice(condition) : "모르는 항목은 '잘 모르겠어요'로 두셔도 돼요")}
+            </p>
+            <button type="button" className="btn btn-primary confirm__submit" onClick={submit} disabled={saving || !ready}>
+              {saving && <Spinner size={16} light />}
+              {saving ? '찾는 중…' : '이 조건으로 찾기'}
             </button>
           </div>
         </section>
@@ -321,7 +330,10 @@ function ChipEditor({ field, initial, onApply }) {
 
 function ConditionSelects({ condition, onChange }) {
   const today = todayKst()
-  const preset = presetOf(condition, today)
+  const saved = presetOf(condition, today)
+  // 직접 고르기: 날짜를 아직 안 골라도 입력칸을 보여주려고 따로 기억
+  const [picking, setPicking] = useState(saved === 'custom')
+  const preset = picking ? 'custom' : saved
 
   const fields = [
     {
@@ -348,12 +360,21 @@ function ConditionSelects({ condition, onChange }) {
       options: [
         ['', '선택해 주세요'],
         ...DATE_PRESETS.map((p) => [p.id, p.label]),
-        // 저장된 날짜가 선택지에 없으면 그대로 보여준다
-        ...(preset === 'custom' ? [['custom', dateLabel(condition)]] : []),
+        ['custom', saved === 'custom' ? `직접 고르기: ${dateLabel(condition)}` : '날짜 직접 고르기'],
       ],
-      set: (v) => v !== 'custom' && onChange({ ...condition, ...presetRange(v, today) }),
+      set: (v) => {
+        setPicking(v === 'custom')
+        if (v !== 'custom') onChange({ ...condition, ...presetRange(v, today) })
+      },
     },
   ]
+  // 끝 날짜를 비우면 시작 날짜 하루
+  const setDate = (key, value) => {
+    const next = { ...condition, [key]: value || null }
+    if (key === 'dateFrom' && !condition.dateTo) next.dateTo = next.dateFrom
+    if (key === 'dateTo' && !value) next.dateTo = next.dateFrom
+    onChange(next)
+  }
 
   return (
     <div className="confirm-selects">
@@ -369,6 +390,31 @@ function ConditionSelects({ condition, onChange }) {
           </select>
         </label>
       ))}
+      {preset === 'custom' && (
+        <div className="confirm-selects__dates">
+          <label className="confirm-selects__field">
+            <span className="confirm-selects__label">시작 날짜</span>
+            <input
+              type="date"
+              className="confirm-select"
+              value={condition.dateFrom ?? ''}
+              max={today}
+              onChange={(e) => setDate('dateFrom', e.target.value)}
+            />
+          </label>
+          <label className="confirm-selects__field">
+            <span className="confirm-selects__label">끝 날짜 (하루면 같은 날)</span>
+            <input
+              type="date"
+              className="confirm-select"
+              value={condition.dateTo ?? ''}
+              min={condition.dateFrom ?? undefined}
+              max={today}
+              onChange={(e) => setDate('dateTo', e.target.value)}
+            />
+          </label>
+        </div>
+      )}
     </div>
   )
 }

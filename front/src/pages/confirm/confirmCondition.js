@@ -104,12 +104,14 @@ export const conditionOf = (item) => Object.fromEntries(CONDITION_FIELDS.map((f)
 
 /* ── 3b 날짜 드롭다운 ── */
 
-/** 3b 날짜 선택지 (오늘 포함 기간) */
+/** 3b 날짜 선택지 (오늘 포함 기간). 잘 모르겠어요 = 습득물을 모아 두는 최근 한 달 전체 */
 export const DATE_PRESETS = [
   { id: 'today', label: '오늘', from: 0, to: 0 },
   { id: 'yesterday', label: '어제', from: -1, to: -1 },
   { id: '3d', label: '최근 3일', from: -2, to: 0 },
   { id: '7d', label: '최근 7일', from: -6, to: 0 },
+  { id: '14d', label: '최근 2주', from: -13, to: 0 },
+  { id: 'unknown', label: '잘 모르겠어요 (최근 한 달)', from: -29, to: 0 },
 ]
 
 /** 선택지 → { dateFrom, dateTo } (모르는 id면 둘 다 null) */
