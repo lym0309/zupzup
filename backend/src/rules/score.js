@@ -89,11 +89,28 @@ export function provinceOf(region = '') {
 }
 
 /**
+ * 수집 때 시·도를 정하지 못한 습득물(region NULL, 대부분 광주·전남 LCG000)의 시·도를
+ * 보관장소·습득장소·기관명 앞의 시·도 이름으로 추정한다. "광주송정역(한국철도공사)" → "광주"
+ * - 시·도 이름 바로 뒤가 "대"면 학교·역 이름일 수 있어 추정하지 않는다 (광주대학교, 서울대입구역, 세종대왕…)
+ * - 어디에도 없으면 null
+ * @param {{ depPlace?: string, fdPlace?: string, orgNm?: string }} item
+ */
+export function provinceFromPlace(item) {
+  for (const place of [item.depPlace, item.fdPlace, item.orgNm]) {
+    const name = place?.trim() ?? ''
+    const province = provinceOf(name)
+    if (province && name[province.length] !== '대') return province
+  }
+  return null
+}
+
+/**
  * 지역
  * - 장소(보관장소·습득장소·기관명)에 사용자가 적은 구·역 등 키워드가 있으면 100
  * - 같은 시·도: 사용자가 시·도만 골랐으면 100 (더 자세히 비교할 수 없음), 구·역까지 적었으면 60
  * - 다른 시·도 10
- * - 사용자 지역이 없거나 습득물 시·도를 모르면 null (정보 없음)
+ * - 습득물 시·도를 모르면 장소 이름으로 추정 (provinceFromPlace)
+ * - 사용자 지역이 없거나 습득물 시·도를 끝내 모르면 null (정보 없음)
  * @param {{ region?: string|null }} condition
  * @param {{ depPlace?: string, fdPlace?: string, orgNm?: string, region?: string|null }} item  region: 습득물 시·도 (수집 시 저장)
  * @param {{ sameProvince?: boolean }} [opts]  시·도가 같은지 이미 알 때 (예: 지역 코드로 걸러 받은 목록)
@@ -105,7 +122,8 @@ export function regionScore(condition, item, opts = {}) {
   if (keywords.length > 0 && keywords.some((k) => places.includes(k))) return 100
 
   const province = provinceOf(condition.region)
-  const sameProvince = opts.sameProvince ?? (province && item.region ? item.region === province : null)
+  const itemProvince = item.region || provinceFromPlace(item)
+  const sameProvince = opts.sameProvince ?? (province && itemProvince ? itemProvince === province : null)
   if (sameProvince === null) return null
   if (!sameProvince) return 10
   return keywords.length > 0 ? 60 : 100

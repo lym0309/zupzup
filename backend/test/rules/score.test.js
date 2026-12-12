@@ -6,6 +6,7 @@ import {
   colorScore,
   dateScore,
   regionKeywords,
+  provinceFromPlace,
   provinceOf,
   regionScore,
   scoreItem,
@@ -131,6 +132,26 @@ describe('regionScore', () => {
     expect(regionScore({ region: '' }, { depPlace: '용강지구대', region: '서울' })).toBeNull()
     expect(regionScore({ region: null }, { depPlace: '용강지구대' })).toBeNull()
     expect(regionScore({ region: '광주' }, { depPlace: '목포경찰서', region: null })).toBeNull()
+    expect(regionScore({ region: '서울' }, { depPlace: '오송역(한국철도공사)', region: null })).toBeNull()
+  })
+
+  it('습득물 시·도를 모르면 장소 이름 앞의 시·도로 추정한다 (#52)', () => {
+    // 서울을 찾는데 광주 습득물 → 지역 정보 없음(총점에서 빠짐)이 아니라 다른 시·도 10
+    expect(regionScore({ region: '서울' }, { depPlace: '광주송정역(한국철도공사)', region: null })).toBe(10)
+    expect(regionScore({ region: '광주' }, { depPlace: '광주송정역(한국철도공사)', region: null })).toBe(100)
+    expect(regionScore({ region: '광주 광산구' }, { depPlace: '보관소', fdPlace: '광주광역시 북구 용봉동', region: null })).toBe(60)
+    // 수집 때 정한 시·도가 있으면 그게 우선
+    expect(regionScore({ region: '서울' }, { depPlace: '서울역(GTX-A)', region: '경기' })).toBe(10)
+  })
+
+  it('provinceFromPlace: 시·도 이름 뒤가 "대"면(학교·역 이름) 추정하지 않는다', () => {
+    expect(provinceFromPlace({ depPlace: '광주송정역(한국철도공사)' })).toBe('광주')
+    expect(provinceFromPlace({ depPlace: '보관소', orgNm: '전남순천경찰서' })).toBe('전남')
+    expect(provinceFromPlace({ depPlace: '광주대학교' })).toBeNull()
+    expect(provinceFromPlace({ depPlace: '서울대입구역(2호선)' })).toBeNull()
+    expect(provinceFromPlace({ depPlace: '세종대왕기념관' })).toBeNull()
+    expect(provinceFromPlace({ depPlace: '목포경찰서' })).toBeNull()
+    expect(provinceFromPlace({})).toBeNull()
   })
 
   it('provinceOf', () => {
