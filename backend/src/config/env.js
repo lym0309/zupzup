@@ -50,6 +50,13 @@ export const env = {
     recentDays: toNumber(process.env.COLLECT_RECENT_DAYS, 3, 1, 30), // 그 사이 매 회차 수집 기간
   },
 
+  // 데모 데이터 (services/demoSeed.js). 고정 데모 분실물·조회 코드를 넣고 체험 상태를 주기적으로 되돌린다
+  demo: {
+    enabled: process.env.DEMO_SEED !== 'false', // false면 seed 안 함
+    resetMinutes: toNumber(process.env.DEMO_RESET_MINUTES, 10, 1, 24 * 60), // 체험 상태를 되돌리는 주기
+    newCount: toNumber(process.env.DEMO_NEW_COUNT, 3, 1, 20), // "새로 들어온 습득물"로 보일 건수 (최소)
+  },
+
   // 카카오 로컬 API (보관기관 좌표 검색). 없으면 지도 좌표 없이 동작
   kakao: {
     restApiKey: process.env.KAKAO_REST_API_KEY ?? '',

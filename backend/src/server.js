@@ -1,8 +1,15 @@
 import { createApp } from './app.js'
 import { createCollectJob } from './collect.js'
 import { env } from './config/env.js'
-import { closeDb } from './db/pool.js'
+import { createDemoSeedRepo } from './db/demoSeedRepo.js'
+import { createHiddenItemsRepo } from './db/hiddenItemsRepo.js'
+import { createLostItemsRepo } from './db/lostItemsRepo.js'
+import { createMatchCandidatesRepo } from './db/matchCandidatesRepo.js'
+import { closeDb, pool } from './db/pool.js'
 import { startCollectSchedule } from './services/collectSchedule.js'
+import { createDemoSeed, startDemoSeedSchedule } from './services/demoSeed.js'
+import { createLostItemsService } from './services/lostItems.js'
+import { createMatchResultsService } from './services/matchResults.js'
 
 const app = createApp()
 
@@ -26,10 +33,28 @@ if (env.collect.enabled) {
   }
 }
 
+// 데모 데이터: 고정 데모 분실물·조회 코드를 넣고, 체험으로 바뀐 상태(신규 후보 등)를 주기적으로 되돌린다
+// 매칭 결과는 앱과 따로 계산한다 (경찰청 상세 API 없이 목록 점수만, 앱 캐시와 섞이지 않게)
+let demoSchedule = null
+if (env.demo.enabled) {
+  const demoSeed = createDemoSeed({
+    repo: createDemoSeedRepo(pool),
+    matchResults: createMatchResultsService({
+      lostItems: createLostItemsService({ repo: createLostItemsRepo(pool) }),
+      candidates: createMatchCandidatesRepo(pool),
+      hiddenItems: createHiddenItemsRepo(pool),
+    }),
+    newCount: env.demo.newCount,
+  })
+  demoSchedule = startDemoSeedSchedule({ run: demoSeed.run, intervalMs: env.demo.resetMinutes * 60_000 })
+  console.log(`[demo] 데모 데이터 켜짐: ${env.demo.resetMinutes}분마다 체험 상태 되돌림`)
+}
+
 // docker stop 등으로 종료될 때 커넥션 정리
 const shutdown = (signal) => {
   console.log(`[server] ${signal} 수신, 종료 중...`)
   collectSchedule?.stop()
+  demoSchedule?.stop()
   server.close(async () => {
     await closeDb().catch(() => {})
     process.exit(0)
