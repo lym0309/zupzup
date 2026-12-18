@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EXAMPLES, canSubmit, exampleText, objectParticle } from '../src/pages/main/mainInput.js'
+import { EXAMPLES, canSubmit, charCount, exampleText, objectParticle, shortInputHint } from '../src/pages/main/mainInput.js'
 
 describe('canSubmit', () => {
   it('공백 제외 5자 이상이면 true', () => {
@@ -13,6 +13,35 @@ describe('canSubmit', () => {
     expect(canSubmit('가'.repeat(500))).toBe(true)
     expect(canSubmit(`  ${'가'.repeat(500)}\n`)).toBe(true)
     expect(canSubmit('가'.repeat(501))).toBe(false)
+  })
+})
+
+describe('charCount', () => {
+  it('공백·줄바꿈은 세지 않는다', () => {
+    expect(charCount('빨간 우산\n')).toBe(4)
+  })
+})
+
+describe('shortInputHint', () => {
+  it('비어 있으면 안내하지 않는다', () => {
+    expect(shortInputHint('')).toBe(null)
+    expect(shortInputHint('   \n ')).toBe(null)
+  })
+
+  it('5자 미만이면 공백 뺀 글자 수와 함께 안내', () => {
+    expect(shortInputHint('빨간 우산')).toBe('공백을 빼고 5자 이상 입력해 주세요 (지금 4자)')
+    expect(shortInputHint(' 지 갑 ')).toBe('공백을 빼고 5자 이상 입력해 주세요 (지금 2자)')
+  })
+
+  it('찾아볼 수 있는 길이면 안내하지 않는다', () => {
+    expect(shortInputHint('버스 지갑요')).toBe(null)
+    expect(shortInputHint(exampleText(EXAMPLES[0]))).toBe(null)
+  })
+
+  it('글자를 썼는데 찾아볼 수 없으면 항상 안내가 있다', () => {
+    for (const text of ['가', '가나', '가 나 다', '가나다라', '가나다라마']) {
+      expect(canSubmit(text) || shortInputHint(text) !== null).toBe(true)
+    }
   })
 })
 

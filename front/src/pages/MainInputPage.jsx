@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { createLostItem } from '../api/lostItems.js'
 import './MainInputPage.css'
-import { EXAMPLES, MAX_CHARS, canSubmit, exampleText } from './main/mainInput.js'
+import { EXAMPLES, MAX_CHARS, canSubmit, exampleText, shortInputHint } from './main/mainInput.js'
 
 // 메인 입력 (시안 2a). 문장 입력 → POST /api/lost-items → /confirm/:lostItemId
 export default function MainInputPage() {
@@ -13,6 +13,7 @@ export default function MainInputPage() {
   const [error, setError] = useState(null)
 
   const disabled = submitting || !canSubmit(text)
+  const shortHint = shortInputHint(text)
 
   async function submit() {
     if (disabled) return
@@ -68,7 +69,9 @@ export default function MainInputPage() {
           autoFocus
         />
         <div className="main-input__footer">
-          <p className="main-input__hint">문장에서 물품 · 색상 · 장소 · 날짜를 찾아 조건으로 정리해 드려요</p>
+          <p className={`main-input__hint${shortHint ? ' is-warning' : ''}`} aria-live="polite">
+            {shortHint ?? '문장에서 물품 · 색상 · 장소 · 날짜를 찾아 조건으로 정리해 드려요'}
+          </p>
           <button type="submit" className="btn btn-primary" disabled={disabled}>
             {submitting ? '정리하는 중…' : '찾아보기'}
           </button>
