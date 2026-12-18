@@ -108,8 +108,20 @@ export default function BrowsePage() {
 // 필터 바. 입력 중인 값은 여기서만 들고 있다가 "조회"(또는 Enter) 때 넘긴다
 function BrowseFilters({ initial, onSubmit }) {
   const [draft, setDraft] = useState(initial)
+
   const setField = (key) => (e) =>
-    setDraft((d) => ({ ...d, [key]: key === 'period' ? Number(e.target.value) : e.target.value }))
+    setDraft((d) => ({
+      ...d,
+      [key]: key === 'period' ? Number(e.target.value) : e.target.value,
+    }))
+
+  const resetFilters = () => {
+    const defaults = readBrowseQuery(new URLSearchParams())
+
+    // URL이 이미 기본값이어도 입력 중인 값은 초기화한다.
+    setDraft(defaults)
+    onSubmit(defaults)
+  }
 
   return (
     <form
@@ -129,18 +141,55 @@ function BrowseFilters({ initial, onSubmit }) {
         maxLength={50}
         aria-label="물품명 검색"
       />
-      <FilterSelect label="분류" value={draft.cat} onChange={setField('cat')} allLabel="분류 전체"
-        options={CATEGORIES.map((c) => c.name)} />
-      <FilterSelect label="색상" value={draft.clr} onChange={setField('clr')} allLabel="색상 전체"
-        options={COLOR_FAMILIES} />
-      <FilterSelect label="지역" value={draft.region} onChange={setField('region')} allLabel="지역 전체"
-        options={REGIONS.map((r) => r.name)} />
-      <select className="browse__select" value={draft.period} onChange={setField('period')} aria-label="기간">
+
+      <FilterSelect
+        label="분류"
+        value={draft.cat}
+        onChange={setField('cat')}
+        allLabel="분류 전체"
+        options={CATEGORIES.map((c) => c.name)}
+      />
+
+      <FilterSelect
+        label="색상"
+        value={draft.clr}
+        onChange={setField('clr')}
+        allLabel="색상 전체"
+        options={COLOR_FAMILIES}
+      />
+
+      <FilterSelect
+        label="지역"
+        value={draft.region}
+        onChange={setField('region')}
+        allLabel="지역 전체"
+        options={REGIONS.map((r) => r.name)}
+      />
+
+      <select
+        className="browse__select"
+        value={draft.period}
+        onChange={setField('period')}
+        aria-label="기간"
+      >
         {PERIODS.map((p) => (
-          <option key={p} value={p}>최근 {p}일</option>
+          <option key={p} value={p}>
+            최근 {p}일
+          </option>
         ))}
       </select>
-      <button type="submit" className="btn btn-primary browse__submit">조회</button>
+
+      <button type="submit" className="btn btn-primary browse__submit">
+        조회
+      </button>
+
+      <button
+        type="button"
+        className="btn btn-secondary browse__reset"
+        onClick={resetFilters}
+      >
+        조건 초기화
+      </button>
     </form>
   )
 }
