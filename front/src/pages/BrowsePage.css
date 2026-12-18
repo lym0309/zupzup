@@ -34,12 +34,13 @@
 /* 필터 바 */
 .browse__filters {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
 }
 
 .browse__search {
-  flex: 1;
+  flex: 1 1 220px;
   min-width: 0;
   padding: 12px 16px;
   border: 1px solid var(--color-border-input);
@@ -67,9 +68,12 @@
   cursor: pointer;
 }
 
-.browse__submit {
+.browse__submit,
+.browse__reset {
+  flex: none;
   padding: 12px 20px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 /* 본문 */
